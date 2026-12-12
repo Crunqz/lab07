@@ -5,6 +5,8 @@ import models
 from .api_common import (
     paginate,
     parse_json_object,
+    parse_optional_nonnegative_float,
+    parse_optional_positive_int,
     parse_pagination_params,
     register_db_error_handler,
     v2_error_response,
@@ -46,31 +48,17 @@ def _save_product_fields(product_id, fields):
 
 
 def _parse_optional_float(name, details):
-    raw = request.args.get(name)
-    if raw is None or raw == "":
-        return None
-    try:
-        value = float(raw)
-        if value < 0:
-            raise ValueError
-        return value
-    except ValueError:
-        details[name] = f"Параметр {name} має бути невід'ємним числом."
-        return None
+    value, error = parse_optional_nonnegative_float(request.args.get(name))
+    if error:
+        details[name] = f"Параметр {name} {error}"
+    return value
 
 
 def _parse_optional_int(name, details):
-    raw = request.args.get(name)
-    if raw is None or raw == "":
-        return None
-    try:
-        value = int(raw)
-        if value < 1:
-            raise ValueError
-        return value
-    except ValueError:
-        details[name] = f"Параметр {name} має бути додатним цілим числом."
-        return None
+    value, error = parse_optional_positive_int(request.args.get(name))
+    if error:
+        details[name] = f"Параметр {name} {error}"
+    return value
 
 
 def _collect_category_subtree(root_id):

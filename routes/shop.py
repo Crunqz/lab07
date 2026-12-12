@@ -3,6 +3,7 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, request
 
 import models
 from .auth import login_required
+from .api_common import parse_optional_nonnegative_float
 
 shop_bp = Blueprint("shop", __name__)
 
@@ -33,15 +34,8 @@ def shop():
     availability = request.args.get("availability", "").strip()
     sort = request.args.get("sort", "default").strip()
 
-    def read_price_filter(name):
-        try:
-            value = float(request.args.get(name, ""))
-            return value if value >= 0 else None
-        except (TypeError, ValueError):
-            return None
-
-    price_min = read_price_filter("price_min")
-    price_max = read_price_filter("price_max")
+    price_min, _ = parse_optional_nonnegative_float(request.args.get("price_min", ""))
+    price_max, _ = parse_optional_nonnegative_float(request.args.get("price_max", ""))
     products = [
         product
         for product in all_products

@@ -33,12 +33,47 @@ def is_int(value):
 
 def is_number(value):
     """Перевіряє, що значення є скінченним числом, а не bool."""
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
 
 
 def is_valid_email(value):
     """Перевіряє коректність формату email-адреси."""
     return isinstance(value, str) and len(value.strip()) <= 254 and bool(_EMAIL_RE.fullmatch(value.strip()))
+
+
+def parse_optional_nonnegative_float(raw_value):
+    """Перетворює необов'язкове значення на скінченне невід'ємне число."""
+    if raw_value is None or raw_value == "":
+        return None, None
+    if isinstance(raw_value, bool):
+        return None, "має бути невід'ємним числом."
+    try:
+        value = float(raw_value)
+    except (TypeError, ValueError, OverflowError):
+        return None, "має бути невід'ємним числом."
+    if not math.isfinite(value) or value < 0:
+        return None, "має бути невід'ємним числом."
+    return value, None
+
+
+def parse_optional_positive_int(raw_value):
+    """Перетворює необов'язкове значення на додатне ціле число."""
+    if raw_value is None or raw_value == "":
+        return None, None
+    if isinstance(raw_value, bool):
+        return None, "має бути додатним цілим числом."
+    try:
+        value = int(raw_value)
+    except (TypeError, ValueError, OverflowError):
+        return None, "має бути додатним цілим числом."
+    if value < 1:
+        return None, "має бути додатним цілим числом."
+    return value, None
 
 
 def error_response(message, status):
@@ -322,16 +357,14 @@ def validate_user_update_payload(data, current_user):
     return {"name": name, "email": email, "role": role}, {}
 
 
-def parse_pagination_params():
-    """Читає параметри пагінації page і per_page з query string."""
-    raw_page = request.args.get("page", "1")
-    raw_per_page = request.args.get("per_page", "20")
+def parse_pagination_values(raw_page="1", raw_per_page="20"):
+    """Перевіряє сирі значення пагінації без залежності від Flask request."""
     errors = {}
     try:
         page = int(raw_page)
         if page < 1:
             raise ValueError
-    except ValueError:
+    except (TypeError, ValueError, OverflowError):
         errors["page"] = "Параметр page має бути додатним цілим числом."
         page = 1
 
@@ -339,13 +372,21 @@ def parse_pagination_params():
         per_page = int(raw_per_page)
         if not 1 <= per_page <= 100:
             raise ValueError
-    except ValueError:
+    except (TypeError, ValueError, OverflowError):
         errors["per_page"] = "Параметр per_page має бути цілим числом від 1 до 100."
         per_page = 20
 
     if errors:
         return None, None, errors
     return page, per_page, {}
+
+
+def parse_pagination_params():
+    """Читає query-параметри пагінації та делегує перевірку чистій функції."""
+    return parse_pagination_values(
+        request.args.get("page", "1"),
+        request.args.get("per_page", "20"),
+    )
 
 
 def paginate(items, page, per_page):
