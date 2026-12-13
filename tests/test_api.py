@@ -168,3 +168,116 @@ def test_get_products_v2_search_and_pagination(client):
     assert len(response.json["items"]) == 1
     assert response.json["items"][0]["weapon"] == "AWP"
     assert response.json["pagination"]["total"] == 1
+
+# Негативні та крайові сценарії API v1
+
+def test_create_product_v1_rejects_invalid_price(client):
+    response = client.post(
+        "/api/v1/products",
+        json={
+            "weapon": "AK-47",
+            "skin": "Redline",
+            "quality": "Field-Tested",
+            "price": -1,
+        },
+    )
+
+    assert response.status_code == 400
+    assert "error" in response.json
+    assert response.headers.get("X-API-Version") == "1.0"
+
+
+def test_create_product_v1_rejects_malformed_json(client):
+    response = client.post(
+        "/api/v1/products",
+        data="{invalid json",
+        content_type="application/json",
+    )
+
+    assert response.status_code == 400
+    assert response.json["error"] == "Некоректний JSON у тілі запиту."
+
+
+def test_create_product_v1_rejects_non_json_content_type(client):
+    response = client.post(
+        "/api/v1/products",
+        data="weapon=AK-47&skin=Redline",
+        content_type="application/x-www-form-urlencoded",
+    )
+
+    assert response.status_code == 400
+    assert "application/json" in response.json["error"]
+
+
+def test_get_product_v1_returns_404_for_missing_product(client):
+    response = client.get("/api/v1/products/9999")
+
+    assert response.status_code == 404
+    assert response.json["error"] == "Товар не знайдено."
+    assert response.headers.get("X-API-Version") == "1.0"
+
+
+def test_update_product_v1_returns_404_for_missing_product(client):
+    response = client.put(
+        "/api/v1/products/9999",
+        json={
+            "weapon": "AWP",
+            "skin": "Asiimov",
+            "quality": "Field-Tested",
+            "price": 50.0,
+        },
+    )
+
+    assert response.status_code == 404
+    assert response.json["error"] == "Товар не знайдено."
+
+
+def test_create_order_v1_returns_404_for_missing_product(client):
+    response = client.post(
+        "/api/v1/orders",
+        json={
+            "product_id": 9999,
+            "quantity": 1,
+            "customer_name": "Іван Петренко",
+            "customer_email": "ivan@example.com",
+        },
+    )
+
+    assert response.status_code == 404
+    assert response.json["error"] == "Товар не знайдено."
+
+
+def test_create_order_v1_rejects_quantity_above_stock(client):
+    product = client.post(
+        "/api/v1/products",
+        json={
+            "weapon": "Glock-18",
+            "skin": "Fade",
+            "quality": "Factory New",
+            "price": 100.0,
+            "stock": 1,
+        },
+    ).json
+
+    response = client.post(
+        "/api/v1/orders",
+        json={
+            "product_id": product["id"],
+            "quantity": 2,
+            "customer_name": "Іван Петренко",
+            "customer_email": "ivan@example.com",
+        },
+    )
+
+    assert response.status_code == 400
+    assert "error" in response.json
+
+
+def test_create_feedback_v1_rejects_invalid_email(client):
+    response = client.post(
+        "/api/v1/feedback",
+        json={"name": "Олена Коваль", "email": "not-an-email", "message": "Відгук"},
+    )
+
+    assert response.status_code == 400
+    assert response.json["error"] == "Поле email обов'язкове й має містити коректний email."
